@@ -148,6 +148,16 @@ class MacMouseController:
         )
         Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
 
+    def scroll_to_edge(self, direction, amount=200):
+        """Scroll far in one direction (vim gg / G)."""
+        vertical = amount if direction == 'up' else -amount
+        event = Quartz.CGEventCreateScrollWheelEvent(
+            None, Quartz.kCGScrollEventUnitLine, 1, vertical
+        )
+        # Clear modifiers so a held Shift (for G) isn't read as horizontal scroll.
+        Quartz.CGEventSetFlags(event, 0)
+        Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
     def scroll_smooth(self, direction, amount=1):
         self.scroll(direction, amount)
 

@@ -118,6 +118,7 @@ class FreeMode:
         self.speed_dec = False     # speed decrease held
         self.move_velocity = [0.0, 0.0]
         self.scroll_keys = set()   # held scroll keys
+        self._last_g_time = 0.0    # for vim-style 'gg'
 
         # Auto-off timer
         self.last_action_time = 0
@@ -134,6 +135,8 @@ class FreeMode:
         self.wheel_step = fm.get('wheel_step_size', 3)
         self.wheel_step_large = fm.get('wheel_step_size_large', 10)
         self.auto_off_sec = fm.get('auto_off_seconds', 10)
+        self.edge_scroll_amount = fm.get('scroll_to_edge_amount', 200)
+        self.gg_timeout = fm.get('gg_timeout_ms', 500) / 1000.0
 
     def activate(self):
         if self.active:
@@ -178,13 +181,27 @@ class FreeMode:
 
     # ── Key handling ─────────────────────────────────────────────
 
-    def on_key_down(self, key_name):
+    def on_key_down(self, key_name, shift=False):
         """Process key press in free mode. Returns True if consumed."""
         if not self.active:
             return False
 
-        self.last_action_time = time.time()
+        now = time.time()
+        self.last_action_time = now
         k = key_name.upper()
+
+        # Vim-style jumps: gg → scroll to top, G (Shift+g) → scroll to bottom
+        if k == 'G':
+            if shift:
+                self._last_g_time = 0.0
+                self.mouse.scroll_to_edge('down', self.edge_scroll_amount)
+            elif now - self._last_g_time <= self.gg_timeout:
+                self._last_g_time = 0.0
+                self.mouse.scroll_to_edge('up', self.edge_scroll_amount)
+            else:
+                self._last_g_time = now
+            return True
+        self._last_g_time = 0.0
 
         # Movement
         if k == 'I':
@@ -247,6 +264,9 @@ class FreeMode:
             return False
 
         k = key_name.upper()
+
+        if k == 'G':
+            return True
 
         if k == 'I':
             self.move_keys.discard('up')

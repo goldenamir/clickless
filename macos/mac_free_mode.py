@@ -176,6 +176,7 @@ class MacFreeMode:
         self.scroll_keys = set()
         self.last_action_time = 0
         self._last_scroll_time = 0.0
+        self._last_g_time = 0.0  # for vim-style 'gg'
         self._thread = None
         self._stop_event = threading.Event()
 
@@ -194,6 +195,8 @@ class MacFreeMode:
         # too fast.
         self.wheel_interval = fm.get('wheel_interval_ms', 60) / 1000.0
         self.auto_off_sec = fm.get('auto_off_seconds', 10)
+        self.edge_scroll_amount = fm.get('scroll_to_edge_amount', 200)
+        self.gg_timeout = fm.get('gg_timeout_ms', 500) / 1000.0
 
     def is_active(self):
         with self._state_lock:
@@ -262,14 +265,29 @@ class MacFreeMode:
         else:
             self.activate()
 
-    def on_key_down(self, key_name):
+    def on_key_down(self, key_name, shift=False):
         click_button = None
+        edge = None
         with self._state_lock:
             if not self.active:
                 return False
 
-            self.last_action_time = time.time()
+            now = time.time()
+            self.last_action_time = now
             key = key_name.upper()
+
+            # Vim-style jumps: gg → scroll to top, G (Shift+g) → scroll to bottom
+            if key == 'G':
+                if shift:
+                    edge = 'down'
+                    self._last_g_time = 0.0
+                elif now - self._last_g_time <= self.gg_timeout:
+                    edge = 'up'
+                    self._last_g_time = 0.0
+                else:
+                    self._last_g_time = now
+            else:
+                self._last_g_time = 0.0
 
             if key == 'I':
                 self.move_keys.add('up')
@@ -315,6 +333,11 @@ class MacFreeMode:
             elif key == 'W':
                 click_button = 'forward'
 
+        if key == 'G':
+            if edge is not None:
+                self.mouse.scroll_to_edge(edge, self.edge_scroll_amount)
+            return True
+
         if click_button is not None:
             self.mouse.click(click_button)
             return True
@@ -327,6 +350,8 @@ class MacFreeMode:
                 return False
 
             key = key_name.upper()
+            if key == 'G':
+                return True
             if key == 'I':
                 self.move_keys.discard('up')
                 return True

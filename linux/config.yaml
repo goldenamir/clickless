@@ -88,6 +88,8 @@ behavior:
     wheel_step_size: 3
     wheel_step_size_large: 10
     auto_off_seconds: 10           # 0 = disabled
+    scroll_to_edge_amount: 200     # wheel clicks for gg (top) / G (bottom)
+    gg_timeout_ms: 500             # max gap between the two g presses
 
 # ─── Style / Appearance ─────────────────────────────────────────
 style:

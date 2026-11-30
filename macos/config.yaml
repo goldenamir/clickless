@@ -90,6 +90,8 @@ behavior:
     wheel_interval_ms: 60         # delay between scroll steps (higher = slower)
     toggle_hold_ms: 350           # hold Fn/Globe this long to toggle free mode
     auto_off_seconds: 10           # 0 = disabled
+    scroll_to_edge_amount: 200     # scroll lines for gg (top) / G (bottom)
+    gg_timeout_ms: 500             # max gap between the two g presses
 
 # ─── Style / Appearance ─────────────────────────────────────────
 style:

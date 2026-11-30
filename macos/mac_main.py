@@ -443,7 +443,8 @@ class MacClickless:
                 self.free_mode.on_key_down(key_name)
                 self.free_mode.deactivate()
                 return True
-            if self.free_mode.on_key_down(key_name):
+            has_shift = self._modifier_flag_down(Quartz.kCGEventFlagMaskShift)
+            if self.free_mode.on_key_down(key_name, shift=has_shift):
                 return True
             if code == ESCAPE:
                 self.free_mode.deactivate()
@@ -516,7 +517,7 @@ class MacClickless:
         if self.free_mode.is_active():
             key_name = MAC_CODE_NAMES.get(code, '').upper()
             if key_name in (
-                'I', 'K', 'J', 'L', 'S', 'D', 'F', 'A', 'M',
+                'I', 'K', 'J', 'L', 'S', 'D', 'F', 'A', 'M', 'G',
                 'COMMA', 'DOT', 'PERIOD', 'SLASH', 'SPACE', 'R', 'E', 'Q', 'W',
             ):
                 return True

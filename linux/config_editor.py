@@ -322,6 +322,8 @@ class ConfigEditor(Gtk.Window):
             ('wheel_step_size', 1, 50, 1),
             ('wheel_step_size_large', 1, 100, 1),
             ('auto_off_seconds', 0, 120, 1),
+            ('scroll_to_edge_amount', 10, 2000, 10),
+            ('gg_timeout_ms', 100, 2000, 50),
         ]
 
         for fname, lo, hi, step in fm_fields:

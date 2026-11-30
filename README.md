@@ -8,7 +8,7 @@ Free keyboard-driven mouse control for Linux. Inspired by [Mouseless](https://ww
 - **Free mode** — Ctrl tap to activate. IJKL for continuous mouse movement with easing. Space to click.
 - **Multi-monitor** — Shift tap cycles monitors while overlay is open.
 - **Modifier clicks** — Hold Shift for right-click, Alt for move-only, Alt+Shift for drag & drop.
-- **Scrolling** — Arrow keys scroll while overlay is open. M/, in free mode.
+- **Scrolling** — Arrow keys scroll while overlay is open. M/, in free mode; `gg` / `G` jump to top / bottom like Vim.
 
 ## Install
 
@@ -46,6 +46,9 @@ Hold **both Shift keys** for 1 second to emergency ungrab the keyboard and exit.
 | I / K / J / L | Move mouse: up / down / left / right |
 | S / D / F | Speed boost (stackable) |
 | A | Slow down |
+| M / , | Scroll up / down |
+| g g | Scroll to top (vim-style) |
+| G (Shift+g) | Scroll to bottom (vim-style) |
 | Space | Click + exit |
 
 ## Requirements

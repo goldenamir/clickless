@@ -18,6 +18,7 @@ class MouseController:
     def __init__(self):
         self.dragging = False
         self.last_action = None  # (action_type, x, y, button, count)
+        self._edge_scroll_proc = None
 
     # ── Position ─────────────────────────────────────────────────
 
@@ -125,6 +126,16 @@ class MouseController:
         btn = self.SCROLL_MAP.get(direction, '5')
         for _ in range(amount):
             subprocess.run(['xdotool', 'click', btn], check=False)
+
+    def scroll_to_edge(self, direction, amount=200):
+        """Scroll far in one direction (vim gg / G) without blocking."""
+        btn = self.SCROLL_MAP.get(direction, '5')
+        proc = self._edge_scroll_proc
+        if proc is not None and proc.poll() is None:
+            proc.kill()
+        self._edge_scroll_proc = subprocess.Popen(
+            ['xdotool', 'click', '--repeat', str(amount), '--delay', '1', btn]
+        )
 
     def scroll_smooth(self, direction, amount=1):
         """Scroll using button events for smooth feel."""

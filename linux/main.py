@@ -398,7 +398,16 @@ class Clickless:
                 self.free_mode.active = False  # stop consuming keys immediately
                 GLib.idle_add(self.free_mode.finish_deactivate)
                 return True
-            if self.free_mode.on_key_down(key_name):
+            shifts = [c for c in (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT)
+                      if c in self.pressed]
+            if code == ecodes.KEY_G and shifts:
+                # Release the forwarded Shift so apps don't treat the
+                # scroll as Shift+wheel (horizontal scroll); eat its key-up.
+                for c in shifts:
+                    self.uinput.write(ecodes.EV_KEY, c, 0)
+                    self.consumed_keys.add(c)
+                self.uinput.syn()
+            if self.free_mode.on_key_down(key_name, shift=bool(shifts)):
                 return True  # Movement/action key consumed
             # Escape → deactivate free mode
             if code == ecodes.KEY_ESC:
@@ -476,7 +485,7 @@ class Clickless:
             key_name = EVDEV_CODE_NAMES.get(code, '')
             # Consume repeats for free mode keys
             k = key_name.upper()
-            if k in ('I', 'K', 'J', 'L', 'S', 'D', 'F', 'A', 'M',
+            if k in ('I', 'K', 'J', 'L', 'S', 'D', 'F', 'A', 'M', 'G',
                      'COMMA', 'PERIOD', 'SLASH', 'SPACE', 'R', 'E', 'Q', 'W'):
                 return True
         return False
@@ -487,7 +496,7 @@ class Clickless:
         print("  Ctrl tap      → toggle free mode")
         print("  Escape        → dismiss overlay / exit free mode")
         print("  Grid: type cell key → type sub-cell key → click")
-        print("  Free mode: IJKL=move, Space=click, keys suppressed")
+        print("  Free mode: IJKL=move, M/,=scroll, gg/G=top/bottom, Space=click")
         Gtk.main()
 
 

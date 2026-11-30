@@ -42,6 +42,7 @@ Logs are written to `~/.local/state/clickless/linux.log`.
 | I / K / J / L | Refine cursor position |
 | S / D / F | Speed boost in free mode |
 | A | Slow down in free mode |
+| g g / G | Scroll to top / bottom in free mode (vim-style) |
 | Space | Click |
 | Backspace | Undo last grid key |
 | Escape | Close overlay / exit mode |

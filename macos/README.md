@@ -55,6 +55,7 @@ Stop the background job:
 | I / J / K / L | Move/refine cursor |
 | S / D / F | Speed boost in free mode |
 | A | Slow down in free mode |
+| g g / G | Scroll to top / bottom in free mode (vim-style) |
 | Space | Click |
 | Escape | Close overlay / exit mode |
 | Both Shift keys for 1 second | Emergency stop |
