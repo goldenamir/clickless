@@ -57,6 +57,9 @@ when Clickless restarts.
 
 ## Select a screenshot area
 
+**Linux only:** the macOS version does not yet include the **T → move → Space**
+screenshot shortcut. See the [platform comparison](../README.md#platform-differences).
+
 1. Start your screenshot tool's area selection.
 2. Tap **Ctrl** to enable free mouse mode.
 3. Use **I / K / J / L** (up / down / left / right) to reach the first corner.

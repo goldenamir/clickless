@@ -8,6 +8,13 @@ It uses:
 - Quartz for mouse movement, clicking, scrolling, and global keyboard events
 - PyObjC for Python bindings to macOS frameworks
 
+## Platform differences
+
+The new **T → move → Space** screenshot hold-and-release shortcut is currently
+available in the [Linux version only](../linux/README.md#select-a-screenshot-area).
+It has not been implemented or tested on macOS. See the
+[platform comparison](../README.md#platform-differences) for the controls that differ.
+
 ## Install
 
 ```bash
