@@ -35,6 +35,7 @@ class FreeModeIndicator(Gtk.Window):
         self._height = 32
         self._text = "FREE MODE"
         self._color = (0.3, 1.0, 0.5, 0.9)
+        self._flash_id = None
         self.set_default_size(self._width, self._height)
         self._position_on_screen()
 
@@ -82,23 +83,35 @@ class FreeModeIndicator(Gtk.Window):
         cr.show_text(self._text)
         return False
 
-    def show_on(self):
-        self._text = "FREE MODE"
-        self._color = (0.3, 1.0, 0.5, 0.9)
+    def _cancel_flash(self):
+        if self._flash_id is not None:
+            GLib.source_remove(self._flash_id)
+            self._flash_id = None
+
+    def show_on(self, dragging=False):
+        self._cancel_flash()
+        self._width = 260 if dragging else 150
+        self._text = "LEFT HELD - Space: release" if dragging else "FREE MODE"
+        self._color = (1.0, 0.75, 0.2, 0.95) if dragging else (0.3, 1.0, 0.5, 0.9)
+        self.resize(self._width, self._height)
         self._position_on_screen()
         self.show_all()
         self.queue_draw()
 
     def flash_off(self):
         """Briefly show 'FREE MODE OFF' then hide."""
+        self._cancel_flash()
+        self._width = 150
+        self.resize(self._width, self._height)
         self._text = "FREE MODE OFF"
         self._color = (1.0, 0.4, 0.3, 0.9)
         self._position_on_screen()
         self.show_all()
         self.queue_draw()
-        GLib.timeout_add(800, self._hide_after_flash)
+        self._flash_id = GLib.timeout_add(800, self._hide_after_flash)
 
     def _hide_after_flash(self):
+        self._flash_id = None
         self.hide()
         return False
 
@@ -149,26 +162,24 @@ class FreeMode:
         self.speed_dec = False
         self.move_velocity = [0.0, 0.0]
         self._start_tick()
-        self._indicator.show_on()
+        self._indicator.show_on(self.mouse.dragging)
         print("Free mode ON")
 
     def deactivate(self):
+        self.mouse.cancel_drag()
         if not self.active:
             return
         self.active = False
-        self._stop_tick()
-        self.move_keys.clear()
-        self.speed_keys.clear()
-        self.scroll_keys.clear()
-        self._indicator.flash_off()
-        print("Free mode OFF")
+        self.finish_deactivate()
 
     def finish_deactivate(self):
         """GTK-thread cleanup after active flag was already cleared."""
+        self.mouse.cancel_drag()
         self._stop_tick()
         self.move_keys.clear()
         self.speed_keys.clear()
         self.scroll_keys.clear()
+        self.move_velocity = [0.0, 0.0]
         self._indicator.flash_off()
         print("Free mode OFF")
         return False  # Don't repeat GLib idle callback
@@ -180,6 +191,25 @@ class FreeMode:
             self.activate()
 
     # ── Key handling ─────────────────────────────────────────────
+
+    def toggle_drag(self):
+        """Latch the left button until the next toggle, Space, or mode exit."""
+        if not self.active:
+            return
+        self.move_keys.clear()
+        self.move_velocity = [0.0, 0.0]
+        self.last_action_time = time.time()
+        if self.mouse.dragging:
+            self.mouse.cancel_drag()
+        else:
+            self.mouse.start_drag('left')
+        # Keyboard callbacks run on evdev threads; draw only on the GTK thread.
+        GLib.idle_add(self._update_drag_indicator)
+
+    def _update_drag_indicator(self):
+        if self.active:
+            self._indicator.show_on(self.mouse.dragging)
+        return False
 
     def on_key_down(self, key_name, shift=False):
         """Process key press in free mode. Returns True if consumed."""
@@ -241,7 +271,10 @@ class FreeMode:
 
         # Clicking
         if k == 'SPACE':
-            self.mouse.click('left')
+            if self.mouse.dragging:
+                self.mouse.cancel_drag()
+            else:
+                self.mouse.click('left')
             return True
         elif k == 'R':
             self.mouse.click('right')
@@ -319,10 +352,11 @@ class FreeMode:
 
     def _tick(self):
         if not self.active:
+            self._tick_id = None
             return False
 
-        # Auto-off check
-        if self.auto_off_sec > 0:
+        # A latched button stays held while the user pauses to choose a corner.
+        if self.auto_off_sec > 0 and not self.mouse.dragging:
             idle = time.time() - self.last_action_time
             if idle > self.auto_off_sec:
                 self.deactivate()

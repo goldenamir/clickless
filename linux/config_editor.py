@@ -118,7 +118,7 @@ class ConfigEditor(Gtk.Window):
             "Free Mode": ['toggle_free_mode', 'enter_free_mode', 'exit_free_mode',
                           'free_move_up', 'free_move_down', 'free_move_left', 'free_move_right'],
             "Free Mode Mouse": ['free_click_left', 'free_click_right', 'free_click_middle',
-                                'free_click_back', 'free_click_forward'],
+                                'free_click_back', 'free_click_forward', 'free_toggle_drag'],
             "Free Mode Scroll": ['free_wheel_up', 'free_wheel_down',
                                  'free_wheel_left', 'free_wheel_right'],
             "Global Mouse Buttons": ['global_left_click', 'global_right_click', 'global_middle_click'],
@@ -132,7 +132,7 @@ class ConfigEditor(Gtk.Window):
             row += 1
 
             for key_name in keys:
-                val = kb.get(key_name, '')
+                val = kb.get(key_name, 'T' if key_name == 'free_toggle_drag' else '')
                 if isinstance(val, list):
                     val = ', '.join(val)
                 name_label = Gtk.Label(label=self._pretty_name(key_name))

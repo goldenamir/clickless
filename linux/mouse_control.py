@@ -17,6 +17,7 @@ class MouseController:
 
     def __init__(self):
         self.dragging = False
+        self.drag_button = None
         self.last_action = None  # (action_type, x, y, button, count)
         self._edge_scroll_proc = None
 
@@ -104,17 +105,24 @@ class MouseController:
 
     def start_drag(self, button='left'):
         """Press and hold mouse button (begin drag)."""
+        if self.dragging:
+            return
         btn = self.BUTTON_MAP.get(button, '1')
-        subprocess.run(['xdotool', 'mousedown', btn], check=False)
+        subprocess.run(['xdotool', 'mousedown', btn], check=True)
+        self.drag_button = button
         self.dragging = True
 
-    def end_drag(self, button='left'):
+    def end_drag(self, button=None):
         """Release mouse button (end drag / drop)."""
+        if not self.dragging:
+            return
+        button = self.drag_button or button or 'left'
         btn = self.BUTTON_MAP.get(button, '1')
-        subprocess.run(['xdotool', 'mouseup', btn], check=False)
+        subprocess.run(['xdotool', 'mouseup', btn], check=True)
         self.dragging = False
+        self.drag_button = None
 
-    def cancel_drag(self, button='left'):
+    def cancel_drag(self, button=None):
         """Release drag at current system cursor position."""
         if self.dragging:
             self.end_drag(button)

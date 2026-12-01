@@ -179,7 +179,9 @@ class Clickless:
         self._start_listener()
 
     def _parse_keybindings(self):
-        kb = self.config.get('keybindings', {})
+        kb = dict(self.config.get('keybindings', {}))
+        # Existing user configs also get the new screenshot drag shortcut.
+        kb.setdefault('free_toggle_drag', 'T')
         for action_name, binding_str in kb.items():
             if isinstance(binding_str, list):
                 parsed = []
@@ -234,6 +236,10 @@ class Clickless:
 
     def _emergency_ungrab(self):
         """Release keyboard grabs - called on exit/crash."""
+        try:
+            self.mouse.cancel_drag()
+        except Exception as e:
+            print(f"Could not release held mouse button: {e}")
         for kbd in getattr(self, '_kbds', []):
             try:
                 kbd.ungrab()
@@ -264,11 +270,7 @@ class Clickless:
                         both_shifts_since = time.time()
                     elif time.time() - both_shifts_since > 1.0:
                         print("\n*** PANIC: Both shifts held → ungrabbing keyboard ***")
-                        for k in self._kbds:
-                            try:
-                                k.ungrab()
-                            except Exception:
-                                pass
+                        self._emergency_ungrab()
                         # Forward the shift releases so they don't stick
                         self.uinput.write(ecodes.EV_KEY, ecodes.KEY_LEFTSHIFT, 0)
                         self.uinput.write(ecodes.EV_KEY, ecodes.KEY_RIGHTSHIFT, 0)
@@ -392,7 +394,12 @@ class Clickless:
         # ── Free mode active: consume movement keys ──
         if self.free_mode.active:
             key_name = EVDEV_CODE_NAMES.get(code, '')
-            # Space → click and exit free mode
+            if self._check_hotkey('free_toggle_drag', code):
+                self.free_mode.toggle_drag()
+                return True
+            if self._check_hotkey('free_toggle_drag', code, is_tap_event=True):
+                return True  # Reserve a configured tap key until its release.
+            # Space → click, or release a held drag, then exit free mode.
             if code == ecodes.KEY_SPACE:
                 self.free_mode.on_key_down(key_name)  # performs click
                 self.free_mode.active = False  # stop consuming keys immediately
@@ -449,6 +456,9 @@ class Clickless:
         # ── Free mode active ──
         if self.free_mode.active:
             key_name = EVDEV_CODE_NAMES.get(code, '')
+            if is_tap and self._check_hotkey('free_toggle_drag', code, is_tap_event=True):
+                self.free_mode.toggle_drag()
+                return True
             consumed = self.free_mode.on_key_up(key_name)
 
             # Ctrl tap → deactivate free mode (toggle off)
@@ -459,7 +469,9 @@ class Clickless:
 
             # Shift tap → show overlay (works FROM free mode)
             if is_tap and code in (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT):
-                GLib.idle_add(self.overlay.show_overlay)
+                # Showing the grid would steal focus from a screenshot drag.
+                if not self.mouse.dragging:
+                    GLib.idle_add(self.overlay.show_overlay)
                 return False  # Forward key-up so Shift doesn't stay stuck in uinput
 
             return consumed
@@ -482,6 +494,9 @@ class Clickless:
         if self.overlay.is_visible:
             return True  # Suppress all repeats in overlay
         if self.free_mode.active:
+            if (self._check_hotkey('free_toggle_drag', code) or
+                    self._check_hotkey('free_toggle_drag', code, is_tap_event=True)):
+                return True  # Never repeat a hold/release toggle.
             key_name = EVDEV_CODE_NAMES.get(code, '')
             # Consume repeats for free mode keys
             k = key_name.upper()
@@ -496,7 +511,8 @@ class Clickless:
         print("  Ctrl tap      → toggle free mode")
         print("  Escape        → dismiss overlay / exit free mode")
         print("  Grid: type cell key → type sub-cell key → click")
-        print("  Free mode: IJKL=move, M/,=scroll, gg/G=top/bottom, Space=click")
+        print("  Free mode: IJKL=move, T=hold/release left, Space=click/release and exit")
+        print("  Scroll: M/,=scroll, gg/G=top/bottom")
         Gtk.main()
 
 

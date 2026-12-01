@@ -44,6 +44,7 @@ keybindings:
   free_wheel_left: "."
   free_wheel_right: "/"
   free_click_left: "Space"
+  free_toggle_drag: "T"                 # press once to hold left; again to release
   free_click_right: "R"
   free_click_middle: "E"
   free_click_back: "Q"
