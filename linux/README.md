@@ -35,7 +35,7 @@ Logs are written to `~/.local/state/clickless/linux.log`.
 
 | Key | Action |
 |-----|--------|
-| Shift tap | Show/cycle grid overlay |
+| Shift tap | Show grid on current monitor; tap again for recently used monitors |
 | Ctrl tap | Toggle free mouse mode |
 | A-Z first letter | Filter grid to matching row |
 | A-Z second letter | Jump cursor to that cell |
@@ -47,6 +47,12 @@ Logs are written to `~/.local/state/clickless/linux.log`.
 | Backspace | Undo last grid key |
 | Escape | Close overlay / exit mode |
 | Both Shift keys for 1 second | Emergency ungrab and exit |
+
+The grid remembers which monitors you use while Clickless is running. For example,
+after moving from monitor 2 to monitor 3, Shift opens the grid on monitor 3 and the
+next tap returns it to monitor 2. Further taps visit the other monitors, then close
+the grid. Merely previewing a monitor does not change this order. The memory resets
+when Clickless restarts.
 
 ## Config
 

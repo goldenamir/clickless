@@ -68,6 +68,8 @@ class GridOverlay(Gtk.Window):
         # Monitor tracking
         self.current_monitor_idx = 0
         self.monitors = []
+        self._monitor_history = []
+        self._monitor_cycle = []
         self._detect_monitors()
 
         # ── Window setup ─────────────────────────────────────────
@@ -94,6 +96,9 @@ class GridOverlay(Gtk.Window):
         self.connect('key-press-event', self._on_key_press)
         self.connect('key-release-event', self._on_key_release)
         self.connect('realize', self._make_click_through)
+
+        # Observe normal mouse/free-mode use without spawning xdotool processes.
+        GLib.timeout_add(200, self._track_cursor_monitor)
 
     # ── Config loading ───────────────────────────────────────────
 
@@ -145,6 +150,30 @@ class GridOverlay(Gtk.Window):
         self.current_monitor_idx = primary_idx
         if not self.monitors:
             self.monitors = [{'x': 0, 'y': 0, 'w': 1920, 'h': 1080, 'is_primary': True}]
+        # Geometry survives monitor enumeration changes; forget removed screens.
+        available = {self._monitor_key(m) for m in self.monitors}
+        self._monitor_history = [key for key in self._monitor_history if key in available]
+
+    @staticmethod
+    def _monitor_key(monitor):
+        return tuple(monitor[key] for key in ('x', 'y', 'w', 'h'))
+
+    def _remember_monitor(self, index):
+        key = self._monitor_key(self.monitors[index])
+        if key in self._monitor_history:
+            self._monitor_history.remove(key)
+        self._monitor_history.insert(0, key)
+
+    def _track_cursor_monitor(self):
+        """Remember actual monitor use, not screens merely previewed by the grid."""
+        if not self.is_visible:
+            display = Gdk.Display.get_default()
+            seat = display.get_default_seat() if display else None
+            pointer = seat.get_pointer() if seat else None
+            if pointer:
+                _, x, y = pointer.get_position()
+                self._remember_monitor(self._monitor_for_position(x, y))
+        return True
 
     def _apply_monitor_geometry(self):
         m = self.monitors[self.current_monitor_idx]
@@ -187,6 +216,9 @@ class GridOverlay(Gtk.Window):
     def _monitor_for_cursor(self):
         """Return monitor index containing the current mouse cursor."""
         mx, my = self.mouse.get_position()
+        return self._monitor_for_position(mx, my)
+
+    def _monitor_for_position(self, mx, my):
         for i, m in enumerate(self.monitors):
             if m['x'] <= mx < m['x'] + m['w'] and m['y'] <= my < m['y'] + m['h']:
                 return i
@@ -195,8 +227,16 @@ class GridOverlay(Gtk.Window):
     def show_overlay(self):
         self._detect_monitors()
         self.current_monitor_idx = self._monitor_for_cursor()
+        self._remember_monitor(self.current_monitor_idx)
+        # Freeze the order for this opening, so every screen is reachable once.
+        recent = [self.current_monitor_idx]
+        recent.extend(i for key in self._monitor_history
+                      for i, monitor in enumerate(self.monitors)
+                      if self._monitor_key(monitor) == key and i != self.current_monitor_idx)
+        remaining = [(self.current_monitor_idx + offset) % len(self.monitors)
+                     for offset in range(1, len(self.monitors))]
+        self._monitor_cycle = recent + [i for i in remaining if i not in recent]
         self._apply_monitor_geometry()
-        self._start_monitor_idx = self.current_monitor_idx
         self._generate_hints()
         self._reset_state()
         self.is_visible = True
@@ -206,25 +246,21 @@ class GridOverlay(Gtk.Window):
         self.queue_draw()
 
     def cycle_or_close(self):
-        """Advance grid to next monitor; hide after the last one."""
-        if len(self.monitors) < 2:
+        """Show recently used monitors first; hide after visiting every screen."""
+        next_position = self._monitor_cycle.index(self.current_monitor_idx) + 1
+        if next_position == len(self._monitor_cycle):
             self.hide_overlay()
             return
-        next_idx = (self.current_monitor_idx + 1) % len(self.monitors)
-        if next_idx == self._start_monitor_idx:
-            # We've cycled through all monitors → close
-            self.hide_overlay()
-        else:
-            self._ungrab_keyboard()
-            self.hide()
-            self.current_monitor_idx = next_idx
-            self._apply_monitor_geometry()
-            self._generate_hints()
-            self._reset_state()
-            self.show_all()
-            self.present()
-            GLib.timeout_add(50, self._grab_keyboard)
-            self.queue_draw()
+        self._ungrab_keyboard()
+        self.hide()
+        self.current_monitor_idx = self._monitor_cycle[next_position]
+        self._apply_monitor_geometry()
+        self._generate_hints()
+        self._reset_state()
+        self.show_all()
+        self.present()
+        GLib.timeout_add(50, self._grab_keyboard)
+        self.queue_draw()
 
     def hide_overlay(self):
         self._ungrab_keyboard()
@@ -719,6 +755,7 @@ class GridOverlay(Gtk.Window):
 
     def _do_action(self, sx, sy):
         """Perform the actual mouse action."""
+        self._remember_monitor(self._monitor_for_position(sx, sy))
         # Multi-click detection
         now = time.time()
         if now - self.last_click_time < self.multi_click_threshold / 1000.0:

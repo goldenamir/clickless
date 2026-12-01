@@ -426,7 +426,7 @@ class Clickless:
 
         # ── Overlay visible ──
         if self.overlay.is_visible:
-            # Shift tap → next monitor or close after last
+            # Shift tap → recently used monitor first, then remaining screens/close
             if is_tap and code in (ecodes.KEY_LEFTSHIFT, ecodes.KEY_RIGHTSHIFT):
                 GLib.idle_add(self.overlay.cycle_or_close)
                 return True
